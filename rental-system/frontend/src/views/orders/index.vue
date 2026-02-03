@@ -138,40 +138,45 @@
           </el-form>
 
           <el-table :data="shortTableData" v-loading="loading" stripe border>
-            <el-table-column prop="rent_date" label="出租日期" width="110">
-              <template #default="{ row }">{{ formatDate(row.rent_date || row.start_date) }}</template>
+            <el-table-column prop="rent_time" label="出租时间" width="170">
+              <template #default="{ row }">{{ formatDateTime(row.rent_time || row.start_date) }}</template>
             </el-table-column>
             <el-table-column prop="order_no" label="订单编号" width="150" />
             <el-table-column prop="customer_name" label="客户" width="120" />
             <el-table-column prop="model" label="型号" width="100" />
             <el-table-column prop="standard_config" label="标准配置" width="150" show-overflow-tooltip />
-            <el-table-column prop="start_time" label="起租时间" width="170">
-              <template #default="{ row }">{{ formatDateTime(row.start_time || row.start_date) }}</template>
-            </el-table-column>
-            <el-table-column prop="end_time" label="到期时间" width="170">
-              <template #default="{ row }">{{ formatDateTime(row.end_time || row.end_date) }}</template>
-            </el-table-column>
             <el-table-column prop="quantity" label="数量" width="70" align="center" />
 
             <el-table-column label="租金收入" align="center">
-              <el-table-column prop="daily_rate" label="单价" width="90" align="right">
-                <template #default="{ row }">{{ row.daily_rate ? '¥' + row.daily_rate : '-' }}</template>
+              <el-table-column prop="monthly_rent" label="月租金" width="90" align="right">
+                <template #default="{ row }">{{ row.monthly_rent ? '¥' + row.monthly_rent : '-' }}</template>
               </el-table-column>
               <el-table-column prop="rent_payment_method" label="付款方式" width="90" align="center">
                 <template #default="{ row }">{{ formatRentPaymentMethod(row.rent_payment_method) }}</template>
               </el-table-column>
-              <el-table-column prop="received_rent" label="实收金额" width="100" align="right">
+              <el-table-column prop="received_rent" label="租金实收" width="100" align="right">
                 <template #default="{ row }">{{ row.received_rent ? '¥' + row.received_rent : '-' }}</template>
               </el-table-column>
             </el-table-column>
 
-            <el-table-column prop="deposit" label="押金合计" width="100" align="right">
-              <template #default="{ row }">{{ row.deposit ? '¥' + row.deposit : '-' }}</template>
+            <el-table-column label="押金收入" align="center">
+              <el-table-column prop="deposit_unit_price" label="单价" width="90" align="right">
+                <template #default="{ row }">{{ row.deposit_unit_price ? '¥' + row.deposit_unit_price : '-' }}</template>
+              </el-table-column>
+              <el-table-column prop="deposit" label="合计" width="100" align="right">
+                <template #default="{ row }">{{ (row.deposit_unit_price && row.quantity) ? '¥' + (row.deposit_unit_price * row.quantity) : (row.deposit ? '¥' + row.deposit : '-') }}</template>
+              </el-table-column>
             </el-table-column>
-            <el-table-column prop="receivable_payable" label="应收/付" width="100" align="right">
+
+            <el-table-column label="应付" width="100" align="right">
               <template #default="{ row }">
-                <span :class="{ 'text-red': row.receivable_payable < 0, 'text-green': row.receivable_payable > 0 }">
-                  {{ row.receivable_payable ? '¥' + row.receivable_payable : '-' }}
+                {{ row.quantity && row.monthly_rent ? '¥' + (row.quantity * row.monthly_rent) : '-' }}
+              </template>
+            </el-table-column>
+            <el-table-column label="应收" width="100" align="right">
+              <template #default="{ row }">
+                <span :class="{ 'text-red': (row.quantity * row.monthly_rent - (row.received_rent || 0)) > 0 }">
+                  {{ row.quantity && row.monthly_rent ? '¥' + (row.quantity * row.monthly_rent - (row.received_rent || 0)) : '-' }}
                 </span>
               </template>
             </el-table-column>
@@ -183,14 +188,6 @@
                 <el-tag v-if="row.payment_method === 'alipay'" type="primary" size="small">支付宝</el-tag>
                 <el-tag v-else-if="row.payment_method === 'wechat'" type="success" size="small">微信</el-tag>
                 <span v-else>{{ row.payment_method || '-' }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column prop="status" label="状态" width="90" align="center">
-              <template #default="{ row }">
-                <el-tag v-if="row.status === 'active'" type="success" size="small">租赁中</el-tag>
-                <el-tag v-else-if="row.status === 'returned'" type="info" size="small">已归还</el-tag>
-                <el-tag v-else-if="row.status === 'overdue'" type="danger" size="small">已逾期</el-tag>
-                <span v-else>{{ row.status || '-' }}</span>
               </template>
             </el-table-column>
             <el-table-column prop="remark" label="备注" width="120" show-overflow-tooltip />
@@ -427,23 +424,23 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="起租时间" prop="start_date">
-                <el-date-picker v-model="shortForm.start_date" type="datetime" placeholder="选择起租时间" value-format="YYYY-MM-DD HH:mm:ss" style="width:100%;" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="到期时间" prop="end_date">
-                <el-date-picker v-model="shortForm.end_date" type="datetime" placeholder="选择到期时间" value-format="YYYY-MM-DD HH:mm:ss" style="width:100%;" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
               <el-form-item label="数量" prop="quantity">
                 <el-input-number v-model="shortForm.quantity" :min="1" style="width:100%;" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="租金单价">
-                <el-input-number v-model="shortForm.daily_rate" :min="0" :precision="2" style="width:100%;" />
+              <el-form-item label="出租时间" prop="start_date">
+                <el-date-picker v-model="shortForm.start_date" type="datetime" placeholder="选择出租时间" value-format="YYYY-MM-DD HH:mm:ss" style="width:100%;" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="到期时间">
+                <el-date-picker v-model="shortForm.end_date" type="datetime" placeholder="自动计算" value-format="YYYY-MM-DD HH:mm:ss" style="width:100%;" disabled />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="月租金" prop="monthly_rent">
+                <el-input-number v-model="shortForm.monthly_rent" :min="0" :precision="2" style="width:100%;" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -454,18 +451,33 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="实收金额">
+              <el-form-item label="租金实收">
                 <el-input-number v-model="shortForm.received_rent" :min="0" :precision="2" style="width:100%;" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="押金合计">
-                <el-input-number v-model="shortForm.deposit" :min="0" :precision="2" style="width:100%;" />
+              <el-form-item label="应付">
+                <el-input-number v-model="shortForm.payable" :min="0" :precision="2" style="width:100%;" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="应收">
+                <el-input-number v-model="shortForm.receivable" :precision="2" style="width:100%;" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
               <el-form-item label="日现金流量">
                 <el-input-number v-model="shortForm.daily_cash_flow" :precision="2" style="width:100%;" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="押金单价">
+                <el-input-number v-model="shortForm.deposit_unit_price" :min="0" :precision="2" style="width:100%;" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="押金合计">
+                <el-input-number v-model="shortForm.deposit" :min="0" :precision="2" style="width:100%;" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -481,6 +493,17 @@
             <el-col :span="24">
               <el-form-item label="备注">
                 <el-input v-model="shortForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="24">
+              <el-form-item label="计算日志">
+                <el-input
+                  :model-value="shortCalcLog"
+                  type="textarea"
+                  :rows="10"
+                  readonly
+                  class="calc-log-textarea"
+                />
               </el-form-item>
             </el-col>
           </el-row>
@@ -611,20 +634,23 @@ const longForm = reactive({
   daily_cash_flow: 0  // 日现金流量
 })
 
-// 短租表单
+// 短租表单 - 与长租保持一致
 const shortForm = reactive({
   customer_id: null,
   model: '',
   standard_config: '',
-  start_date: '',
-  end_date: '',
   quantity: 1,
-  daily_rate: 0,
+  start_date: '',
+  end_date: '',  // 改为自动计算
+  monthly_rent: 0,  // 月租金（替代 daily_rate）
   rent_payment_method: null,  // 使用策略id
   received_rent: 0,
-  deposit: 0,
+  deposit_unit_price: 0,  // 押金单价
+  deposit: 0,  // 改为自动计算
   payment_method: 'alipay',
   remark: '',
+  payable: 0,      // 应付
+  receivable: 0,   // 应收
   daily_cash_flow: 0
 })
 
@@ -671,12 +697,46 @@ const longCalcLog = computed(() => {
   return log
 })
 
+// 短租订单计算日志（与长租逻辑一致）
+const shortCalcLog = computed(() => {
+  const qty = Number(shortForm.quantity) || 0
+  const rent = Number(shortForm.monthly_rent) || 0
+  const received = Number(shortForm.received_rent) || 0
+  const depositUnit = Number(shortForm.deposit_unit_price) || 0
+
+  const selectedStrategy = activeStrategies.value.find(s => s.id === shortForm.rent_payment_method)
+  const billingMonths = selectedStrategy ? selectedStrategy.billing_months : 1
+  const strategyName = selectedStrategy ? selectedStrategy.name : '未选择'
+
+  const payable = qty * rent * billingMonths
+  const depositTotal = depositUnit * qty
+  const receivable = (payable - received) + depositTotal
+  const dailyCashFlow = received
+
+  let log = '【计算公式说明】\n'
+  log += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
+  log += `租金策略：${strategyName}（计费月数：${billingMonths}）\n\n`
+  log += `应付 = 数量 × 月租金 × 计费月数\n`
+  log += `     = ${qty} × ${rent} × ${billingMonths}\n`
+  log += `     = ¥${payable.toFixed(2)}\n\n`
+  log += `押金合计 = 押金单价 × 数量\n`
+  log += `         = ${depositUnit.toFixed(2)} × ${qty}\n`
+  log += `         = ¥${depositTotal.toFixed(2)}\n\n`
+  log += `应收 = (应付 - 租金实收) + 押金合计\n`
+  log += `     = (${payable.toFixed(2)} - ${received.toFixed(2)}) + ${depositTotal.toFixed(2)}\n`
+  log += `     = ¥${receivable.toFixed(2)}\n\n`
+  log += `日现金流量 = 租金实收\n`
+  log += `           = ¥${dailyCashFlow.toFixed(2)}`
+
+  return log
+})
+
 const shortRules = {
   customer_id: [{ required: true, message: '请选择客户', trigger: 'change' }],
   model: [{ required: true, message: '请输入型号', trigger: 'blur' }],
   quantity: [{ required: true, message: '请输入数量', trigger: 'blur' }],
-  start_date: [{ required: true, message: '请选择起租时间', trigger: 'change' }],
-  end_date: [{ required: true, message: '请选择到期时间', trigger: 'change' }]
+  start_date: [{ required: true, message: '请选择出租时间', trigger: 'change' }],
+  monthly_rent: [{ required: true, message: '请输入月租金', trigger: 'blur' }]
 }
 
 // 租金策略表单
@@ -771,6 +831,55 @@ watch(
     const minutes = String(start.getMinutes()).padStart(2, '0')
     const seconds = String(start.getSeconds()).padStart(2, '0')
     longForm.end_date = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+  }
+)
+
+// 监听短租订单押金单价和数量变化，自动计算押金合计
+watch(
+  () => [shortForm.deposit_unit_price, shortForm.quantity],
+  ([unitPrice, qty]) => {
+    if (!shortDialogVisible.value) return
+    shortForm.deposit = (unitPrice || 0) * (qty || 1)
+  }
+)
+
+// 监听短租订单数量、月租金、租金实收、租金策略变化，自动计算应付、应收、日现金流量
+watch(
+  () => [shortForm.quantity, shortForm.monthly_rent, shortForm.received_rent, shortForm.rent_payment_method, shortForm.deposit],
+  ([qty, rent, received, strategyId, deposit]) => {
+    if (!shortDialogVisible.value) return
+    const selectedStrategy = activeStrategies.value.find(s => s.id === strategyId)
+    const billingMonths = selectedStrategy ? selectedStrategy.billing_months : 1
+
+    shortForm.payable = (qty || 0) * (rent || 0) * billingMonths
+    shortForm.receivable = (shortForm.payable - (received || 0)) + (deposit || 0)
+    shortForm.daily_cash_flow = received || 0
+  }
+)
+
+// 监听短租出租时间和租金策略变化，自动计算到期时间
+watch(
+  () => [shortForm.start_date, shortForm.rent_payment_method],
+  ([startDate, strategyId]) => {
+    if (!shortDialogVisible.value) return
+    if (!startDate || !strategyId) {
+      shortForm.end_date = ''
+      return
+    }
+
+    const selectedStrategy = activeStrategies.value.find(s => s.id === strategyId)
+    const rentalMonths = selectedStrategy ? selectedStrategy.rental_months : 1
+
+    const start = new Date(startDate)
+    start.setMonth(start.getMonth() + rentalMonths)
+
+    const year = start.getFullYear()
+    const month = String(start.getMonth() + 1).padStart(2, '0')
+    const day = String(start.getDate()).padStart(2, '0')
+    const hours = String(start.getHours()).padStart(2, '0')
+    const minutes = String(start.getMinutes()).padStart(2, '0')
+    const seconds = String(start.getSeconds()).padStart(2, '0')
+    shortForm.end_date = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
   }
 )
 
@@ -999,15 +1108,18 @@ const resetShortForm = () => {
     customer_id: null,
     model: '',
     standard_config: '',
+    quantity: 1,
     start_date: '',
     end_date: '',
-    quantity: 1,
-    daily_rate: 0,
-    rent_payment_method: null,  // 使用策略id
+    monthly_rent: 0,
+    rent_payment_method: null,
     received_rent: 0,
+    deposit_unit_price: 0,
     deposit: 0,
     payment_method: 'alipay',
     remark: '',
+    payable: 0,
+    receivable: 0,
     daily_cash_flow: 0
   })
 }
@@ -1055,17 +1167,19 @@ const handleEdit = (row) => {
       customer_id: row.customer_id,
       model: row.model || '',
       standard_config: row.standard_config || '',
+      quantity: row.quantity || 1,
       start_date: row.start_date || '',
       end_date: row.end_date || '',
-      quantity: row.quantity || 1,
-      daily_rate: row.daily_rate || 0,
-      rent_payment_method: row.rent_payment_method || null,  // 使用策略id
+      monthly_rent: row.monthly_rent || 0,
+      rent_payment_method: row.rent_payment_method || null,
       received_rent: row.received_rent || 0,
-      deposit: row.deposit || 0,
+      deposit_unit_price: row.deposit_unit_price || 0,
       payment_method: row.payment_method || 'alipay',
       remark: row.remark || '',
       daily_cash_flow: row.daily_cash_flow || 0
     })
+    // 手动计算押金合计
+    shortForm.deposit = (shortForm.deposit_unit_price || 0) * (shortForm.quantity || 1)
     shortDialogVisible.value = true
   }
 }
