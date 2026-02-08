@@ -22,6 +22,22 @@ const Device = sequelize.define('Device', {
     type: DataTypes.STRING(50),
     comment: '成品编码'
   },
+  barcode: {
+    type: DataTypes.STRING(64),
+    unique: true,
+    allowNull: true,
+    comment: '绑定条码'
+  },
+  barcode_bound_at: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    comment: '绑码时间'
+  },
+  barcode_bound_by: {
+    type: DataTypes.STRING(50),
+    allowNull: true,
+    comment: '绑码操作人'
+  },
   assemble_date: {
     type: DataTypes.DATE,
     comment: '组装日期'

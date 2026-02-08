@@ -5,14 +5,18 @@ const { Op } = require('sequelize');
 // 生成设备编号
 const generateDeviceNo = async () => {
   const lastDevice = await Device.findOne({
+    where: { device_no: { [Op.like]: 'CD%' } },
     order: [['id', 'DESC']]
   });
-  
+
   if (!lastDevice) {
     return 'CD001';
   }
-  
+
   const lastNo = parseInt(lastDevice.device_no.replace('CD', ''));
+  if (isNaN(lastNo)) {
+    return 'CD001';
+  }
   return `CD${String(lastNo + 1).padStart(3, '0')}`;
 };
 
@@ -48,7 +52,12 @@ exports.getDevices = async (req, res) => {
 exports.createDevice = async (req, res) => {
   try {
     const data = req.body;
-    
+
+    // 禁止通过创建接口设置条码相关字段
+    delete data.barcode;
+    delete data.barcode_bound_at;
+    delete data.barcode_bound_by;
+
     // 自动生成设备编号
     data.device_no = await generateDeviceNo();
     data.assemble_date = data.assemble_date || new Date();
@@ -90,12 +99,18 @@ exports.updateDevice = async (req, res) => {
   try {
     const { id } = req.params;
     const device = await Device.findByPk(id);
-    
+
     if (!device) {
       return res.status(404).json({ code: 404, message: '设备不存在' });
     }
 
-    await device.update(req.body);
+    // 禁止通过更新接口修改条码相关字段
+    const data = { ...req.body };
+    delete data.barcode;
+    delete data.barcode_bound_at;
+    delete data.barcode_bound_by;
+
+    await device.update(data);
     res.json({ code: 200, message: '更新成功' });
   } catch (error) {
     console.error('Update device error:', error);
@@ -153,7 +168,7 @@ exports.deleteDevice = async (req, res) => {
   try {
     const { id } = req.params;
     const device = await Device.findByPk(id);
-    
+
     if (!device) {
       return res.status(404).json({ code: 404, message: '设备不存在' });
     }
@@ -165,4 +180,42 @@ exports.deleteDevice = async (req, res) => {
     res.status(500).json({ code: 500, message: '服务器内部错误' });
   }
 };
+
+// 根据条码查询设备（可复用内部函数）
+const queryDeviceByBarcode = async (barcode, minimal = false) => {
+  const device = await Device.findOne({
+    where: { barcode },
+    include: [{ model: Product, as: 'product', attributes: ['product_code', 'config', 'product_type'] }]
+  });
+  if (!device) return null;
+  if (minimal) {
+    return {
+      device_no: device.device_no,
+      product_code: device.product_code,
+      config: device.product?.config || '',
+      status: device.status
+    };
+  }
+  return device;
+};
+
+// 根据条码查询设备（扫码追溯）
+exports.getDeviceByBarcode = async (req, res) => {
+  try {
+    const { barcode } = req.params;
+    const device = await queryDeviceByBarcode(barcode);
+
+    if (!device) {
+      return res.status(404).json({ code: 404, message: '未找到该条码对应的设备' });
+    }
+
+    res.json({ code: 200, message: 'success', data: device });
+  } catch (error) {
+    console.error('Get device by barcode error:', error);
+    res.status(500).json({ code: 500, message: '服务器内部错误' });
+  }
+};
+
+// 导出内部函数供开放接口使用
+exports.queryDeviceByBarcode = queryDeviceByBarcode;
 

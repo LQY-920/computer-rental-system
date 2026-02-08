@@ -10,6 +10,7 @@ const ContractOrderItem = require('./ContractOrderItem');
 const PartSale = require('./PartSale');
 const PartScrap = require('./PartScrap');
 const RentalOrder = require('./RentalOrder');
+const RentalReturn = require('./RentalReturn');
 
 // 合同关联关系
 Contract.hasMany(ContractOrder, { foreignKey: 'contract_id', as: 'orders' });
@@ -27,6 +28,19 @@ PartSale.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
 RentalOrder.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
 Customer.hasMany(RentalOrder, { foreignKey: 'customer_id', as: 'rentalOrders' });
 
+// 合同与租赁订单关联关系
+Contract.hasMany(RentalOrder, { foreignKey: 'contract_id', as: 'rentalOrders' });
+RentalOrder.belongsTo(Contract, { foreignKey: 'contract_id', as: 'contract' });
+
+// 退租记录关联关系
+RentalReturn.belongsTo(RentalOrder, { foreignKey: 'order_id', as: 'order' });
+RentalReturn.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
+RentalOrder.hasMany(RentalReturn, { foreignKey: 'order_id', as: 'returns' });
+
+// 成品与设备关联关系
+Product.hasMany(Device, { foreignKey: 'product_id', as: 'devices' });
+Device.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+
 // 导出所有模型
 module.exports = {
   User,
@@ -43,6 +57,7 @@ module.exports = {
   ContractOrderItem,
   PartSale,
   PartScrap,
-  RentalOrder
+  RentalOrder,
+  RentalReturn
 };
 

@@ -1,9 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const deviceController = require('../controllers/deviceController');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, checkRole } = require('../middleware/auth');
 
 router.use(authMiddleware);
+
+// 扫码追溯（放在 /:id 前面避免路由冲突）
+router.get('/by-barcode/:barcode', deviceController.getDeviceByBarcode);
 
 // 设备列表
 router.get('/', deviceController.getDevices);
@@ -12,19 +15,19 @@ router.get('/', deviceController.getDevices);
 router.get('/:id', deviceController.getDevice);
 
 // 创建设备
-router.post('/', deviceController.createDevice);
+router.post('/', checkRole('admin', 'manager'), deviceController.createDevice);
 
 // 更新设备
-router.put('/:id', deviceController.updateDevice);
+router.put('/:id', checkRole('admin', 'manager'), deviceController.updateDevice);
 
 // 更新设备状态
-router.put('/:id/status', deviceController.updateDeviceStatus);
+router.put('/:id/status', checkRole('admin', 'manager'), deviceController.updateDeviceStatus);
 
 // 添加售后记录
 router.post('/:id/after-sale', deviceController.addAfterSale);
 
 // 删除设备
-router.delete('/:id', deviceController.deleteDevice);
+router.delete('/:id', checkRole('admin', 'manager'), deviceController.deleteDevice);
 
 module.exports = router;
 

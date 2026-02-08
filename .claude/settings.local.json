@@ -1,7 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "mcp__plugin_github_github__get_me"
+      "mcp__plugin_github_github__get_me",
+      "Bash(git add CLAUDE.md rental-system/backend/src/controllers/rentalController.js rental-system/frontend/src/views/orders/index.vue)",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nfeat: 统一短租订单字段与长租订单一致\n\n- 短租表单字段改为与长租一致：monthly_rent替代daily_rate，新增deposit_unit_price、payable、receivable\n- 短租表格列与长租保持一致：月租金、押金单价、应付、应收等\n- 短租对话框新增计算日志显示\n- 短租订单支持自动计算：押金合计、应付、应收、到期时间\n- 业务逻辑保持隔离，通过rental_type区分长租/短租\n\nCo-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
+      "Bash(git push origin main)"
     ]
   }
 }

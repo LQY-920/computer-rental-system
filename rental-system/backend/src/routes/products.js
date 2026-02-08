@@ -1,12 +1,18 @@
 const express = require('express');
 const router = express.Router();
 const productController = require('../controllers/productController');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, checkRole } = require('../middleware/auth');
 
 router.use(authMiddleware);
 
 // 获取所有型号列表（去重）
 router.get('/codes/all', productController.getAllProductCodes);
+
+// 赋码汇总
+router.get('/barcode-summary', productController.getBarcodeSummary);
+
+// 赋码明细
+router.get('/barcode-details', productController.getBarcodeDetails);
 
 // 成品列表
 router.get('/', productController.getProducts);
@@ -22,6 +28,9 @@ router.get('/:id', productController.getProduct);
 
 // 创建成品/入库
 router.post('/', productController.createProduct);
+
+// 赋码：绑定条码
+router.post('/:id/bind-barcode', checkRole('admin', 'manager'), productController.bindBarcode);
 
 // 更新成品
 router.put('/:id', productController.updateProduct);

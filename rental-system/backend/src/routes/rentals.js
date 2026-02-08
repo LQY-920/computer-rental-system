@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const rentalController = require('../controllers/rentalController');
+const rentalReturnController = require('../controllers/rentalReturnController');
 const { authMiddleware } = require('../middleware/auth');
 
 // 所有路由需要认证
@@ -24,7 +25,13 @@ router.post('/', rentalController.createOrder);
 // 更新订单
 router.put('/:id', rentalController.updateOrder);
 
-// 退租
+// 部分退租（新增）
+router.post('/:id/partial-return', rentalReturnController.partialReturn);
+
+// 获取某订单的退租记录
+router.get('/:id/returns', rentalReturnController.getReturnsByOrderId);
+
+// 退租（保留原有整单退租，内部调用部分退租逻辑）
 router.post('/:id/return', rentalController.returnRental);
 
 // 删除订单

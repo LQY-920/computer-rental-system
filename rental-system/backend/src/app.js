@@ -12,6 +12,9 @@ require('./models');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// 信任反向代理（Nginx），确保 req.ip 获取真实客户端 IP
+app.set('trust proxy', 1);
+
 // 中间件
 app.use(cors());
 app.use(bodyParser.json());
@@ -49,14 +52,29 @@ async function startServer() {
     // 创建默认管理员账户
     const adminUser = await User.findOne({ where: { username: 'admin' } });
     if (!adminUser) {
-      await User.create({
-        username: 'admin',
-        password: 'admin',
-        real_name: '系统管理员',
-        role: 'admin',
-        status: 'active'
-      });
-      console.log('默认管理员账户创建成功 (admin/admin)');
+      const isDev = process.env.NODE_ENV !== 'production';
+      const initPassword = isDev ? 'admin' : process.env.INIT_ADMIN_PASSWORD;
+      if (initPassword) {
+        await User.create({
+          username: 'admin',
+          password: initPassword,
+          real_name: '系统管理员',
+          role: 'admin',
+          status: 'active'
+        });
+        console.log(isDev
+          ? '默认管理员账户创建成功 (admin/admin)'
+          : '管理员账户已创建，请尽快修改初始密码');
+      } else {
+        console.log('生产环境未配置 INIT_ADMIN_PASSWORD，跳过管理员账户创建');
+      }
+    } else if (process.env.NODE_ENV === 'production') {
+      // 生产环境检测弱密码警告
+      const bcrypt = require('bcryptjs');
+      const isWeakPwd = await bcrypt.compare('admin', adminUser.password);
+      if (isWeakPwd) {
+        console.warn('⚠️  警告：admin 账户仍在使用默认密码，请尽快修改！');
+      }
     }
 
     // 初始化默认配件类型

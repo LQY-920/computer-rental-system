@@ -65,13 +65,14 @@ const routes = [
         name: 'Contracts',
         component: () => import('../views/contracts/index.vue'),
         meta: { title: '合同管理' }
-      },
-      {
-        path: 'contracts/orders',
-        name: 'ContractOrders',
-        component: () => import('../views/contracts/orders.vue'),
-        meta: { title: '合同订单' }
       }
+      // ContractOrders 页面已停用（合同订单改为关联租赁订单）
+      // {
+      //   path: 'contracts/orders',
+      //   name: 'ContractOrders',
+      //   component: () => import('../views/contracts/orders.vue'),
+      //   meta: { title: '合同订单' }
+      // }
     ]
   }
 ]

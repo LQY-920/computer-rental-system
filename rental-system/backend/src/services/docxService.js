@@ -2,6 +2,19 @@ const {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
   WidthType, AlignmentType, BorderStyle, HeadingLevel
 } = require('docx');
+const PizZip = require('pizzip');
+const fs = require('fs');
+const path = require('path');
+
+// 乙方（出租方）固定信息默认值 —— 创建合同和导出时兜底使用
+const PARTY_B_DEFAULTS = {
+  party_b_name: '成都可易租科技有限公司',
+  party_b_credit_code: '91510104MA6CWHHT8T',
+  party_b_contact: '17755664423',
+  party_b_address: '成都市锦江区A科技园区1504',
+  bank_name: '招商银行成都分行双楠支行',
+  bank_account: '128908645610301',
+};
 
 /**
  * 生成长租合同Word文档
@@ -30,10 +43,10 @@ async function generateLongTermContract(contract) {
         new Paragraph({ children: [new TextRun({ text: `地址：${contract.party_a_address || ''}`, size: 22 })] }),
         new Paragraph({ children: [] }),
         // 乙方信息
-        new Paragraph({ children: [new TextRun({ text: `乙方（出租方）：${contract.party_b_name || '成都可易租科技有限公司'}`, size: 22 })] }),
-        new Paragraph({ children: [new TextRun({ text: `信用代码：${contract.party_b_credit_code || ''}`, size: 22 })] }),
-        new Paragraph({ children: [new TextRun({ text: `联系方式：${contract.party_b_contact || ''}`, size: 22 })] }),
-        new Paragraph({ children: [new TextRun({ text: `地址：${contract.party_b_address || ''}`, size: 22 })] }),
+        new Paragraph({ children: [new TextRun({ text: `乙方（出租方）：${contract.party_b_name || PARTY_B_DEFAULTS.party_b_name}`, size: 22 })] }),
+        new Paragraph({ children: [new TextRun({ text: `信用代码：${contract.party_b_credit_code || PARTY_B_DEFAULTS.party_b_credit_code}`, size: 22 })] }),
+        new Paragraph({ children: [new TextRun({ text: `联系方式：${contract.party_b_contact || PARTY_B_DEFAULTS.party_b_contact}`, size: 22 })] }),
+        new Paragraph({ children: [new TextRun({ text: `地址：${contract.party_b_address || PARTY_B_DEFAULTS.party_b_address}`, size: 22 })] }),
         new Paragraph({ children: [] }),
         // 合同正文
         new Paragraph({ children: [new TextRun({ text: '经甲乙双方友好协商，本着平等、互利的原则，依据《中华人民共和国民法典》及相关法律法规规定，为明确甲乙双方权利义务，双方协商一致，就电脑租赁事宜，签订本合同，以资共同遵守。', size: 22 })] }),
@@ -47,9 +60,9 @@ async function generateLongTermContract(contract) {
         new Paragraph({ children: [new TextRun({ text: '第二条 付款方式', bold: true, size: 22 })] }),
         new Paragraph({ children: [new TextRun({ text: '乙方接受现金支付、银行转账、微信或支付宝方式支付租金。具体付款方式详见《可易租租赁服务订单表》。', size: 22 })] }),
         new Paragraph({ children: [new TextRun({ text: '乙方银行账户信息如下：', size: 22 })] }),
-        new Paragraph({ children: [new TextRun({ text: `开户名称：${contract.party_b_name || '成都可易租科技有限公司'}`, size: 22 })] }),
-        new Paragraph({ children: [new TextRun({ text: `开户银行：${contract.bank_name || '招商银行成都分行双楠支行'}`, size: 22 })] }),
-        new Paragraph({ children: [new TextRun({ text: `银行账号：${contract.bank_account || '128908645610301'}`, size: 22 })] }),
+        new Paragraph({ children: [new TextRun({ text: `开户名称：${contract.party_b_name || PARTY_B_DEFAULTS.party_b_name}`, size: 22 })] }),
+        new Paragraph({ children: [new TextRun({ text: `开户银行：${contract.bank_name || PARTY_B_DEFAULTS.bank_name}`, size: 22 })] }),
+        new Paragraph({ children: [new TextRun({ text: `银行账号：${contract.bank_account || PARTY_B_DEFAULTS.bank_account}`, size: 22 })] }),
         new Paragraph({ children: [] }),
         // 第三条至第九条（简化）
         new Paragraph({ children: [new TextRun({ text: '第三条 租赁物的保管和维修', bold: true, size: 22 })] }),
@@ -150,5 +163,48 @@ async function generateOrderForm(order, contract, items) {
   return await Packer.toBuffer(doc);
 }
 
-module.exports = { generateLongTermContract, generateOrderForm };
+/**
+ * 基于 合同.docx 模板生成合同文档
+ * 模板中甲乙方信息使用两列表格 + {{占位符}}，代码只做简单字符串替换。
+ */
+async function generateContractFromTemplate(contract) {
+  const templatePath = path.resolve(__dirname, '../../../../合同.docx');
+  if (!fs.existsSync(templatePath)) {
+    throw new Error('合同模板文件不存在: 合同.docx');
+  }
 
+  const templateContent = fs.readFileSync(templatePath);
+  const zip = new PizZip(templateContent);
+  let xml = zip.file('word/document.xml').asText();
+
+  function escapeXml(str) {
+    if (!str) return '';
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+
+  // 占位符 → 实际值映射
+  const replacements = {
+    '{{contract_no}}':           contract.contract_no || '',
+    '{{party_a_name}}':          contract.party_a_name || '',
+    '{{party_a_credit_code}}':   contract.party_a_credit_code || '',
+    '{{party_a_contact_phone}}': `${contract.party_a_contact || ''} ${contract.party_a_phone || ''}`.trim(),
+    '{{party_a_id_card}}':       contract.party_a_id_card || '',
+    '{{party_a_address}}':       contract.party_a_address || '',
+    '{{party_b_name}}':          contract.party_b_name || PARTY_B_DEFAULTS.party_b_name,
+    '{{party_b_credit_code}}':   contract.party_b_credit_code || PARTY_B_DEFAULTS.party_b_credit_code,
+    '{{party_b_contact}}':       contract.party_b_contact || PARTY_B_DEFAULTS.party_b_contact,
+    '{{party_b_address}}':       contract.party_b_address || PARTY_B_DEFAULTS.party_b_address,
+    '{{bank_holder}}':           contract.party_b_name || PARTY_B_DEFAULTS.party_b_name,
+    '{{bank_name}}':             contract.bank_name || PARTY_B_DEFAULTS.bank_name,
+    '{{bank_account}}':          contract.bank_account || PARTY_B_DEFAULTS.bank_account,
+  };
+
+  for (const [placeholder, value] of Object.entries(replacements)) {
+    xml = xml.split(placeholder).join(escapeXml(value));
+  }
+
+  zip.file('word/document.xml', xml);
+  return zip.generate({ type: 'nodebuffer' });
+}
+
+module.exports = { generateLongTermContract, generateOrderForm, generateContractFromTemplate, PARTY_B_DEFAULTS };

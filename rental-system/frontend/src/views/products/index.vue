@@ -46,9 +46,10 @@
           <el-table-column prop="total_amount" label="总金额" width="100" />
           <el-table-column prop="initial_qty" label="期初数量" width="80" />
           <el-table-column prop="inbound_qty" label="入库数量" width="80" />
-          <el-table-column label="操作" width="120" fixed="right">
+          <el-table-column label="操作" width="170" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link @click="handleEdit(row)">编辑</el-button>
+              <el-button type="warning" link @click="handleBindBarcode(row)">赋码</el-button>
               <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
             </template>
           </el-table-column>
@@ -85,6 +86,81 @@
           <el-table-column prop="avg_price" label="平均单价" width="100" />
         </el-table>
         <el-pagination v-model:current-page="inventoryPagination.page" v-model:page-size="inventoryPagination.pageSize" :total="inventoryPagination.total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next" @size-change="fetchInventory" @current-change="fetchInventory" style="margin-top: 20px; justify-content: flex-end;" />
+      </el-tab-pane>
+
+      <!-- 赋码明细 Tab -->
+      <el-tab-pane label="赋码明细" name="barcode">
+        <!-- 赋码汇总 -->
+        <h4 style="margin: 0 0 12px 0;">按型号汇总</h4>
+        <el-form :inline="true" :model="barcodeSearch" class="search-form">
+          <el-form-item label="型号">
+            <el-input v-model="barcodeSearch.product_code" placeholder="请输入型号" clearable />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="fetchBarcodeSummary">搜索</el-button>
+            <el-button @click="barcodeSearch.product_code = ''; fetchBarcodeSummary()">重置</el-button>
+          </el-form-item>
+        </el-form>
+        <el-table :data="barcodeSummaryData" v-loading="barcodeSummaryLoading" stripe style="margin-bottom: 30px;">
+          <el-table-column prop="product_code" label="型号" width="120" />
+          <el-table-column prop="config" label="配置" min-width="250" show-overflow-tooltip />
+          <el-table-column prop="stock_qty" label="在库数量" width="100" />
+          <el-table-column prop="coded_qty" label="已赋码" width="100">
+            <template #default="{ row }">
+              <el-tag type="success">{{ row.coded_qty }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="uncoded_qty" label="未赋码" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.uncoded_qty > 0 ? 'warning' : 'info'">{{ row.uncoded_qty }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="120">
+            <template #default="{ row }">
+              <el-button type="primary" link @click="viewBarcodeDetails(row.product_code)">查看明细</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <!-- 已赋码明细 -->
+        <h4 style="margin: 0 0 12px 0;">已赋码明细</h4>
+        <el-form :inline="true" :model="barcodeDetailSearch" class="search-form">
+          <el-form-item label="型号">
+            <el-input v-model="barcodeDetailSearch.product_code" placeholder="请输入型号" clearable />
+          </el-form-item>
+          <el-form-item label="条码">
+            <el-input v-model="barcodeDetailSearch.barcode" placeholder="请输入条码" clearable />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="fetchBarcodeDetails">搜索</el-button>
+            <el-button @click="barcodeDetailSearch.product_code = ''; barcodeDetailSearch.barcode = ''; barcodeDetailPagination.page = 1; fetchBarcodeDetails()">重置</el-button>
+          </el-form-item>
+        </el-form>
+        <el-table :data="barcodeDetailData" v-loading="barcodeDetailLoading" stripe>
+          <el-table-column prop="device_no" label="设备编号" width="140" />
+          <el-table-column prop="product_code" label="型号" width="120" />
+          <el-table-column label="配置" min-width="200" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.product?.config }}</template>
+          </el-table-column>
+          <el-table-column prop="barcode" label="条码" width="180" />
+          <el-table-column prop="barcode_bound_at" label="绑定时间" width="170">
+            <template #default="{ row }">
+              {{ row.barcode_bound_at ? new Date(row.barcode_bound_at).toLocaleString('zh-CN', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+              }).replace(/\//g, '-') : '' }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="barcode_bound_by" label="操作人" width="100" />
+          <el-table-column prop="status" label="状态" width="90">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'in_stock' ? 'success' : row.status === 'rented' ? 'warning' : 'info'">
+                {{ statusMap[row.status] || row.status }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-pagination v-model:current-page="barcodeDetailPagination.page" v-model:page-size="barcodeDetailPagination.pageSize" :total="barcodeDetailPagination.total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next" @size-change="fetchBarcodeDetails" @current-change="fetchBarcodeDetails" style="margin-top: 20px; justify-content: flex-end;" />
       </el-tab-pane>
     </el-tabs>
 
@@ -170,7 +246,8 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="期初数量">
-              <el-input-number v-model="form.initial_qty" :min="0" style="width: 100%;" />
+              <el-input-number v-model="form.initial_qty" :min="0" :disabled="isEdit" style="width: 100%;" />
+              <div v-if="isEdit" style="color:#909399;font-size:12px;">期初数量由系统自动计算，不可手动修改</div>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -190,13 +267,58 @@
         <el-button type="primary" @click="handleSubmit" :loading="submitLoading">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 赋码弹窗 -->
+    <el-dialog v-model="barcodeDialogVisible" title="赋码 - 绑定条码" width="500px" @opened="focusBarcodeInput">
+      <div style="margin-bottom: 16px;">
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item label="型号">{{ barcodeForm.product_code }}</el-descriptions-item>
+          <el-descriptions-item label="配置">{{ barcodeForm.config }}</el-descriptions-item>
+          <el-descriptions-item label="可赋码数量">
+            <el-tag :type="barcodeForm.available_count > 0 ? 'success' : 'danger'">{{ barcodeForm.available_count }}</el-tag>
+          </el-descriptions-item>
+        </el-descriptions>
+      </div>
+      <el-form @submit.prevent>
+        <el-form-item label="扫描条码">
+          <el-input
+            ref="barcodeInputRef"
+            v-model="barcodeForm.barcode"
+            placeholder="请扫描或输入条码"
+            clearable
+            @input="handleBarcodeInput"
+            @keyup.enter="handleBarcodeEnter"
+            :disabled="barcodeForm.available_count <= 0 || barcodeSubmitting"
+          />
+        </el-form-item>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: -8px; margin-bottom: 8px;">
+          <div v-if="!scannerMode && inputSource === 'manual' && barcodeForm.barcode" style="color: #e6a23c; font-size: 12px;">
+            检测到手工输入，请点击下方"确认绑定"按钮提交
+          </div>
+          <div v-else></div>
+          <el-switch v-model="scannerMode" active-text="扫码枪模式" inactive-text="" size="small" style="flex-shrink: 0;" />
+        </div>
+      </el-form>
+      <div v-if="barcodeHistory.length > 0" style="margin-top: 12px;">
+        <h4 style="margin: 0 0 8px 0;">本次已绑定：</h4>
+        <el-table :data="barcodeHistory" size="small" max-height="200">
+          <el-table-column type="index" label="#" width="50" />
+          <el-table-column prop="barcode" label="条码" />
+          <el-table-column prop="device_no" label="设备编号" width="150" />
+        </el-table>
+      </div>
+      <template #footer>
+        <el-button @click="barcodeDialogVisible = false">关闭</el-button>
+        <el-button type="primary" @click="submitBarcode" :loading="barcodeSubmitting" :disabled="!barcodeForm.barcode || barcodeForm.available_count <= 0">确认绑定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, watch, computed, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getProducts, createProduct, updateProduct, deleteProduct, getProductsInventory, getAssemblyByCode, getAvailableParts, getLastInboundByCode } from '../../api'
+import { getProducts, createProduct, updateProduct, deleteProduct, getProductsInventory, getAssemblyByCode, getAvailableParts, getLastInboundByCode, bindProductBarcode, getProductBarcodeSummary, getProductBarcodeDetails } from '../../api'
 
 // Tab状态
 const activeTab = ref('inbound')
@@ -418,6 +540,32 @@ const inventoryData = ref([])
 const inventorySearch = reactive({ product_code: '' })
 const inventoryPagination = reactive({ page: 1, pageSize: 10, total: 0 })
 
+// 赋码相关
+const statusMap = { in_stock: '在库', rented: '已租', repairing: '维修中', scrapped: '报废' }
+const barcodeDialogVisible = ref(false)
+const barcodeInputRef = ref()
+const barcodeForm = reactive({ product_id: null, product_code: '', config: '', available_count: 0, barcode: '' })
+const barcodeHistory = ref([])
+const barcodeSubmitting = ref(false)
+
+// 扫码枪 vs 手工输入检测
+const inputSource = ref('manual') // 'scanner' | 'manual'
+const lastKeyTime = ref(0)
+const keyCount = ref(0)
+const inputStartTime = ref(0) // 首次输入时间戳
+const scannerMode = ref(false) // 扫码枪模式开关（开启后 Enter 始终自动提交）
+
+// 赋码汇总
+const barcodeSummaryLoading = ref(false)
+const barcodeSummaryData = ref([])
+const barcodeSearch = reactive({ product_code: '' })
+
+// 赋码明细
+const barcodeDetailLoading = ref(false)
+const barcodeDetailData = ref([])
+const barcodeDetailSearch = reactive({ product_code: '', barcode: '' })
+const barcodeDetailPagination = reactive({ page: 1, pageSize: 10, total: 0 })
+
 // 获取成品入库列表
 const fetchData = async () => {
   loading.value = true
@@ -460,9 +608,14 @@ const handleEdit = (row) => {
   form.other_fee = row.other_fee || 0
   form.summary = row.summary || ''
   form.total_amount = row.total_amount || 0
-  form.initial_qty = row.initial_qty || 0
-  form.inbound_qty = row.inbound_qty || 0
   form.remark = row.remark || ''
+
+  // 编辑时：期初数量 = 该记录当前的库存余量（initial_qty + inbound_qty）
+  // 入库数量清空为0，让用户输入本次新增的入库数量
+  const currentStock = (parseFloat(row.initial_qty) || 0) + (parseFloat(row.inbound_qty) || 0)
+  form.initial_qty = currentStock
+  form.inbound_qty = 0
+
   dialogVisible.value = true
 }
 
@@ -477,9 +630,16 @@ const handleSubmit = async () => {
 
   submitLoading.value = true
   try {
-    if (isEdit.value) { await updateProduct(form.id, form); ElMessage.success('更新成功') }
+    if (isEdit.value) {
+      await updateProduct(form.id, form)
+      ElMessage.success('更新成功')
+    }
     else { await createProduct(form); ElMessage.success('入库成功') }
     dialogVisible.value = false; fetchData()
+    // 如果汇总Tab已加载过，同步刷新
+    if (activeTab.value === 'inventory' || inventoryData.value.length > 0) {
+      fetchInventory()
+    }
   } finally { submitLoading.value = false }
 }
 
@@ -488,10 +648,168 @@ const handleDelete = async (row) => {
   await deleteProduct(row.id); ElMessage.success('删除成功'); fetchData()
 }
 
+// ========== 赋码功能 ==========
+
+// 打开赋码弹窗
+const handleBindBarcode = async (row) => {
+  barcodeForm.product_id = row.id
+  barcodeForm.product_code = row.product_code
+  barcodeForm.config = row.config || ''
+  barcodeForm.barcode = ''
+  barcodeHistory.value = []
+
+  // 重置输入来源检测状态
+  inputSource.value = 'manual'
+  lastKeyTime.value = 0
+  keyCount.value = 0
+  inputStartTime.value = 0
+
+  // 获取可赋码数量
+  try {
+    const res = await getProductBarcodeSummary({ product_code: row.product_code })
+    const summary = res.data?.find(s => s.product_code === row.product_code)
+    barcodeForm.available_count = summary ? summary.uncoded_qty : 0
+  } catch (e) {
+    barcodeForm.available_count = 0
+  }
+
+  barcodeDialogVisible.value = true
+}
+
+// 聚焦条码输入框
+const focusBarcodeInput = () => {
+  nextTick(() => {
+    barcodeInputRef.value?.focus()
+  })
+}
+
+// 检测输入来源（扫码枪 vs 手工输入）
+const handleBarcodeInput = () => {
+  const now = Date.now()
+
+  // 记录首次输入时间
+  if (inputStartTime.value === 0) {
+    inputStartTime.value = now
+  }
+
+  const interval = now - lastKeyTime.value
+
+  if (lastKeyTime.value > 0 && interval < 50) {
+    keyCount.value++
+  } else {
+    keyCount.value = 1
+  }
+  lastKeyTime.value = now
+
+  // 连续快速按键 >= 4 次判定为扫码枪
+  if (keyCount.value >= 4) {
+    inputSource.value = 'scanner'
+  } else {
+    inputSource.value = 'manual'
+  }
+}
+
+// Enter 键处理
+const handleBarcodeEnter = () => {
+  // 扫码枪模式开关：开启后 Enter 始终自动提交
+  if (scannerMode.value) {
+    submitBarcode()
+    return
+  }
+
+  // 自动检测模式
+  if (inputSource.value === 'scanner') {
+    submitBarcode()
+    return
+  }
+
+  // fallback：长度 >= 6 且从首次输入到 Enter 总耗时 < 500ms，视为扫码枪
+  const barcode = (barcodeForm.barcode || '').trim()
+  const totalElapsed = Date.now() - inputStartTime.value
+  if (barcode.length >= 6 && inputStartTime.value > 0 && totalElapsed < 500) {
+    submitBarcode()
+    return
+  }
+
+  if (barcode) {
+    ElMessage.info('手工输入请点击"确认绑定"按钮')
+  }
+}
+
+// 提交赋码
+const submitBarcode = async () => {
+  if (barcodeSubmitting.value) return
+  if (!barcodeForm.barcode || !barcodeForm.barcode.trim()) return
+  if (barcodeForm.available_count <= 0) {
+    ElMessage.warning('该型号当前无可赋码设备')
+    return
+  }
+
+  barcodeSubmitting.value = true
+  try {
+    const res = await bindProductBarcode(barcodeForm.product_id, { barcode: barcodeForm.barcode.trim() })
+    ElMessage.success('赋码成功')
+    barcodeHistory.value.unshift({
+      barcode: barcodeForm.barcode.trim(),
+      device_no: res.data?.device_no || ''
+    })
+    barcodeForm.available_count = Math.max(barcodeForm.available_count - 1, 0)
+    barcodeForm.barcode = ''
+    inputSource.value = 'manual'
+    lastKeyTime.value = 0
+    keyCount.value = 0
+    inputStartTime.value = 0
+    nextTick(() => barcodeInputRef.value?.focus())
+  } catch (e) {
+    const msg = e.response?.data?.message || '赋码失败'
+    ElMessage.error(msg)
+    barcodeForm.barcode = ''
+    inputSource.value = 'manual'
+    lastKeyTime.value = 0
+    keyCount.value = 0
+    inputStartTime.value = 0
+    nextTick(() => barcodeInputRef.value?.focus())
+  } finally {
+    barcodeSubmitting.value = false
+  }
+}
+
+// 获取赋码汇总
+const fetchBarcodeSummary = async () => {
+  barcodeSummaryLoading.value = true
+  try {
+    const res = await getProductBarcodeSummary({ product_code: barcodeSearch.product_code })
+    barcodeSummaryData.value = res.data || []
+  } finally { barcodeSummaryLoading.value = false }
+}
+
+// 获取赋码明细
+const fetchBarcodeDetails = async () => {
+  barcodeDetailLoading.value = true
+  try {
+    const res = await getProductBarcodeDetails({
+      ...barcodeDetailSearch,
+      page: barcodeDetailPagination.page,
+      pageSize: barcodeDetailPagination.pageSize
+    })
+    barcodeDetailData.value = res.data.list
+    barcodeDetailPagination.total = res.data.total
+  } finally { barcodeDetailLoading.value = false }
+}
+
+// 从汇总跳转到明细
+const viewBarcodeDetails = (productCode) => {
+  barcodeDetailSearch.product_code = productCode
+  barcodeDetailSearch.barcode = ''
+  barcodeDetailPagination.page = 1
+  fetchBarcodeDetails()
+}
+
 // Tab切换时加载对应数据
 watch(activeTab, (val) => {
   if (val === 'inbound') fetchData()
   else if (val === 'inventory') fetchInventory()
+  else if (val === 'barcode') { fetchBarcodeSummary(); fetchBarcodeDetails() }
 })
 
 onMounted(() => fetchData())

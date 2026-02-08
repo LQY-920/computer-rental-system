@@ -105,7 +105,7 @@ exports.getAllCustomers = async (req, res) => {
   try {
     const customers = await Customer.findAll({
       where: { status: 'active' },
-      attributes: ['id', 'customer_name', 'short_name', 'contact_person', 'phone'],
+      attributes: ['id', 'customer_name', 'short_name', 'contact_person', 'phone', 'address'],
       order: [['customer_name', 'ASC']]
     });
 

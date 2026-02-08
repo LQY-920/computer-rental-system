@@ -54,6 +54,63 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <!-- 退租统计行 -->
+    <el-row :gutter="20" style="margin-top: 20px;">
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-card">
+            <div class="stat-icon" style="background: #909399;">
+              <el-icon size="24"><RefreshLeft /></el-icon>
+            </div>
+            <div class="stat-info">
+              <div class="stat-title">今日退租</div>
+              <div class="stat-value">{{ returnStats.today_return_count }}</div>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-card">
+            <div class="stat-icon" style="background: #b88230;">
+              <el-icon size="24"><TrendCharts /></el-icon>
+            </div>
+            <div class="stat-info">
+              <div class="stat-title">本月退租</div>
+              <div class="stat-value">{{ returnStats.month_return_count }}</div>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-card">
+            <div class="stat-icon" style="background: #67c23a;">
+              <el-icon size="24"><Wallet /></el-icon>
+            </div>
+            <div class="stat-info">
+              <div class="stat-title">今日退款</div>
+              <div class="stat-value">¥{{ Number(returnStats.today_return_amount || 0).toFixed(2) }}</div>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-card">
+            <div class="stat-icon" style="background: #409eff;">
+              <el-icon size="24"><Money /></el-icon>
+            </div>
+            <div class="stat-info">
+              <div class="stat-title">本月退款</div>
+              <div class="stat-value">¥{{ Number(returnStats.month_return_amount || 0).toFixed(2) }}</div>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+    </el-row>
+
     <el-row :gutter="20" style="margin-top: 20px;">
       <el-col :span="24">
         <el-card>
@@ -79,13 +136,21 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getCustomers, getDevices, getRentalOrders, getPartsInventory } from '../../api'
+import { RefreshLeft, TrendCharts, Wallet, Money } from '@element-plus/icons-vue'
+import { getCustomers, getDevices, getRentalOrders, getPartsInventory, getRentalReturnStatistics } from '../../api'
 
 const stats = ref({
   customers: 0,
   devices: 0,
   renting: 0,
   parts: 0
+})
+
+const returnStats = ref({
+  today_return_count: 0,
+  today_return_amount: 0,
+  month_return_count: 0,
+  month_return_amount: 0
 })
 
 const fetchStats = async () => {
@@ -107,8 +172,23 @@ const fetchStats = async () => {
   }
 }
 
+const fetchReturnStats = async () => {
+  try {
+    const res = await getRentalReturnStatistics()
+    returnStats.value = res.data || {
+      today_return_count: 0,
+      today_return_amount: 0,
+      month_return_count: 0,
+      month_return_amount: 0
+    }
+  } catch (error) {
+    console.error('获取退租统计数据失败', error)
+  }
+}
+
 onMounted(() => {
   fetchStats()
+  fetchReturnStats()
 })
 </script>
 

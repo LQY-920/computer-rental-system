@@ -80,7 +80,7 @@ npm run build    # Production build to dist/
 ```
 
 ### Database
-- Tables are auto-synced on server start via `sequelize.sync({ alter: true })`
+- **重要**: 数据库变更不要依赖 Sequelize 的 auto-sync，必须输出 SQL 脚本供手动执行
 - Default admin account: `admin/admin` (auto-created on first run)
 - Default part types are auto-initialized: CPU, 主板, 内存, 显卡, 硬盘, 电源, 机箱, 散热器, 显示器
 
@@ -190,6 +190,7 @@ Project requirements and specifications are in:
 3. Create controller in `backend/src/controllers/`
 4. Create routes in `backend/src/routes/`
 5. Register routes in `backend/src/routes/index.js`
+6. **输出 SQL 脚本** - 提供 CREATE TABLE 语句供用户手动执行
 
 ### Adding a Frontend Page
 1. Create view component in `frontend/src/views/`
@@ -198,8 +199,26 @@ Project requirements and specifications are in:
 4. Add sidebar menu item in `frontend/src/layout/index.vue`
 
 ### Database Changes
-- Models use `sequelize.sync({ alter: true })` - schema changes auto-apply on restart
-- For production, consider using migrations instead
+- **重要**: 不要依赖 `sequelize.sync({ alter: true })` 自动同步数据库结构
+- 所有数据库变更必须输出完整的 SQL 脚本，由用户手动执行
+- SQL 脚本应包含：
+  1. 新建表的 `CREATE TABLE` 语句
+  2. 修改表的 `ALTER TABLE` 语句（添加字段、修改字段等）
+  3. 现有数据的迁移脚本（如需要）
+- 示例格式：
+```sql
+-- 新增表
+CREATE TABLE IF NOT EXISTS `table_name` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  ...
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 修改现有表
+ALTER TABLE `existing_table` ADD COLUMN `new_field` VARCHAR(50) COMMENT '字段说明';
+
+-- 数据迁移
+UPDATE `existing_table` SET `new_field` = `old_field` WHERE `new_field` IS NULL;
+```
 - Foreign key relationships are defined in `models/index.js`
 
 
@@ -224,3 +243,6 @@ Project requirements and specifications are in:
 
 请始终使用中文回复。
 
+
+GET /devices/by-barcode/:barcode
+    扫码追溯入口（后续小程序可直接复用）

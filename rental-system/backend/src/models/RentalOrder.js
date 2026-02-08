@@ -23,6 +23,11 @@ const RentalOrder = sequelize.define('RentalOrder', {
     type: DataTypes.STRING(100),
     comment: '客户名称'
   },
+  contract_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    comment: '关联合同ID'
+  },
   rental_type: {
     type: DataTypes.ENUM('long_term', 'short_term'),
     allowNull: false,
@@ -103,6 +108,21 @@ const RentalOrder = sequelize.define('RentalOrder', {
     type: DataTypes.INTEGER,
     defaultValue: 1,
     comment: '数量'
+  },
+  original_quantity: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0,
+    comment: '原始租赁数量'
+  },
+  returned_quantity: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0,
+    comment: '已退租数量'
+  },
+  current_quantity: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0,
+    comment: '当前在租数量'
   },
   rent_payment_method: {
     type: DataTypes.STRING(50),

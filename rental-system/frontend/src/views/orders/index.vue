@@ -35,7 +35,7 @@
             </el-form-item>
           </el-form>
 
-          <el-table :data="longTableData" v-loading="loading" stripe border>
+          <el-table :data="longTableData" v-loading="longLoading" stripe border>
             <el-table-column prop="rent_time" label="出租时间" width="170">
               <template #default="{ row }">{{ formatDateTime(row.rent_time || row.start_date) }}</template>
             </el-table-column>
@@ -43,7 +43,14 @@
             <el-table-column prop="customer_name" label="客户" width="120" />
             <el-table-column prop="model" label="型号" width="100" />
             <el-table-column prop="standard_config" label="标准配置" width="150" show-overflow-tooltip />
-            <el-table-column prop="quantity" label="数量" width="70" align="center" />
+            <el-table-column label="数量" width="100" align="center">
+              <template #default="{ row }">
+                <span v-if="row.returned_quantity > 0" class="quantity-display">
+                  {{ row.current_quantity || 0 }}/{{ row.original_quantity || row.quantity }}
+                </span>
+                <span v-else>{{ row.quantity }}</span>
+              </template>
+            </el-table-column>
 
             <el-table-column label="租金收入" align="center">
               <el-table-column prop="monthly_rent" label="月租金" width="90" align="right">
@@ -92,7 +99,7 @@
             <el-table-column label="操作" width="180" fixed="right">
               <template #default="{ row }">
                 <el-button type="primary" link @click="handleEdit(row)">编辑</el-button>
-                <el-button type="warning" link @click="handleReturn(row)" v-if="row.status === 'active'">退租</el-button>
+                <el-button type="warning" link @click="handleReturn(row)" v-if="row.status === 'active' && (row.current_quantity > 0 || row.current_quantity === null)">退租</el-button>
                 <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
               </template>
             </el-table-column>
@@ -137,7 +144,7 @@
             </el-form-item>
           </el-form>
 
-          <el-table :data="shortTableData" v-loading="loading" stripe border>
+          <el-table :data="shortTableData" v-loading="shortLoading" stripe border>
             <el-table-column prop="rent_time" label="出租时间" width="170">
               <template #default="{ row }">{{ formatDateTime(row.rent_time || row.start_date) }}</template>
             </el-table-column>
@@ -145,7 +152,14 @@
             <el-table-column prop="customer_name" label="客户" width="120" />
             <el-table-column prop="model" label="型号" width="100" />
             <el-table-column prop="standard_config" label="标准配置" width="150" show-overflow-tooltip />
-            <el-table-column prop="quantity" label="数量" width="70" align="center" />
+            <el-table-column label="数量" width="100" align="center">
+              <template #default="{ row }">
+                <span v-if="row.returned_quantity > 0" class="quantity-display">
+                  {{ row.current_quantity || 0 }}/{{ row.original_quantity || row.quantity }}
+                </span>
+                <span v-else>{{ row.quantity }}</span>
+              </template>
+            </el-table-column>
 
             <el-table-column label="租金收入" align="center">
               <el-table-column prop="monthly_rent" label="月租金" width="90" align="right">
@@ -194,7 +208,7 @@
             <el-table-column label="操作" width="180" fixed="right">
               <template #default="{ row }">
                 <el-button type="primary" link @click="handleEdit(row)">编辑</el-button>
-                <el-button type="warning" link @click="handleReturn(row)" v-if="row.status === 'active'">退租</el-button>
+                <el-button type="warning" link @click="handleReturn(row)" v-if="row.status === 'active' && (row.current_quantity > 0 || row.current_quantity === null)">退租</el-button>
                 <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
               </template>
             </el-table-column>
@@ -270,6 +284,155 @@
             style="margin-top: 20px; justify-content: flex-end;"
           />
         </el-tab-pane>
+
+        <el-tab-pane label="退租记录" name="returns">
+          <el-form :inline="true" :model="returnSearchForm" class="search-form">
+            <el-form-item label="客户">
+              <el-input v-model="returnSearchForm.customer_name" placeholder="请输入客户名称" clearable />
+            </el-form-item>
+            <el-form-item label="退租单号">
+              <el-input v-model="returnSearchForm.return_no" placeholder="请输入退租单号" clearable />
+            </el-form-item>
+            <el-form-item label="退租日期">
+              <el-date-picker
+                v-model="returnSearchForm.dateRange"
+                type="daterange"
+                range-separator="至"
+                start-placeholder="开始日期"
+                end-placeholder="结束日期"
+                value-format="YYYY-MM-DD"
+              />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" @click="fetchReturnData">搜索</el-button>
+              <el-button @click="resetReturnSearch">重置</el-button>
+            </el-form-item>
+          </el-form>
+
+          <el-table :data="returnTableData" v-loading="returnLoading" stripe border>
+            <el-table-column prop="return_date" label="退租日期" width="120">
+              <template #default="{ row }">{{ formatDate(row.return_date) }}</template>
+            </el-table-column>
+            <el-table-column prop="return_no" label="退租单号" width="180" />
+            <el-table-column prop="order_no" label="订单编号" width="180" />
+            <el-table-column prop="customer_name" label="客户" width="120" />
+            <el-table-column prop="return_quantity" label="退租数量" width="100" align="center" />
+            <el-table-column prop="device_condition" label="设备状况" width="100" align="center">
+              <template #default="{ row }">
+                <el-tag v-if="row.device_condition === 'good'" type="success" size="small">完好</el-tag>
+                <el-tag v-else-if="row.device_condition === 'damaged'" type="warning" size="small">损坏</el-tag>
+                <el-tag v-else-if="row.device_condition === 'lost'" type="danger" size="small">丢失</el-tag>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="deposit_refund" label="退还押金" width="100" align="right">
+              <template #default="{ row }">{{ row.deposit_refund ? '¥' + row.deposit_refund : '-' }}</template>
+            </el-table-column>
+            <el-table-column prop="rent_settlement" label="租金结算" width="100" align="right">
+              <template #default="{ row }">{{ row.rent_settlement ? '¥' + row.rent_settlement : '-' }}</template>
+            </el-table-column>
+            <el-table-column prop="deduction_amount" label="扣款金额" width="100" align="right">
+              <template #default="{ row }">{{ row.deduction_amount ? '¥' + row.deduction_amount : '-' }}</template>
+            </el-table-column>
+            <el-table-column prop="actual_refund" label="实际退款" width="100" align="right">
+              <template #default="{ row }">
+                <span :class="{ 'text-green': row.actual_refund > 0, 'text-red': row.actual_refund < 0 }">
+                  {{ row.actual_refund !== null ? '¥' + row.actual_refund : '-' }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="return_reason" label="退租原因" width="150" show-overflow-tooltip />
+            <el-table-column prop="operator" label="操作人" width="100" />
+            <el-table-column prop="remark" label="备注" min-width="150" show-overflow-tooltip />
+            <el-table-column label="操作" width="150" fixed="right">
+              <template #default="{ row }">
+                <el-button type="primary" link @click="handleEditReturn(row)">编辑</el-button>
+                <el-button type="danger" link @click="handleDeleteReturn(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <el-pagination
+            v-model:current-page="returnPagination.page"
+            v-model:page-size="returnPagination.pageSize"
+            :total="returnPagination.total"
+            :page-sizes="[10, 20, 50, 100]"
+            layout="total, sizes, prev, pager, next"
+            @size-change="fetchReturnData"
+            @current-change="fetchReturnData"
+            style="margin-top: 20px; justify-content: flex-end;"
+          />
+
+          <!-- 编辑退租记录对话框 -->
+          <el-dialog v-model="editReturnDialogVisible" title="编辑退租记录" width="600px" @close="handleEditReturnDialogClose">
+            <el-descriptions :column="2" border size="small" style="margin-bottom: 20px;">
+              <el-descriptions-item label="退租单号">{{ editReturnForm.return_no }}</el-descriptions-item>
+              <el-descriptions-item label="订单编号">{{ editReturnForm.order_no }}</el-descriptions-item>
+            </el-descriptions>
+            <el-form ref="editReturnFormRef" :model="editReturnForm" :rules="editReturnRules" label-width="100px">
+              <el-row :gutter="20">
+                <el-col :span="12">
+                  <el-form-item label="退租数量" prop="return_quantity">
+                    <el-input-number v-model="editReturnForm.return_quantity" :min="1" style="width: 100%;" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item label="退租日期" prop="return_date">
+                    <el-date-picker v-model="editReturnForm.return_date" type="date" placeholder="选择日期" value-format="YYYY-MM-DD" style="width: 100%;" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item label="设备状况">
+                    <el-select v-model="editReturnForm.device_condition" style="width: 100%;">
+                      <el-option label="完好" value="good" />
+                      <el-option label="损坏" value="damaged" />
+                      <el-option label="丢失" value="lost" />
+                    </el-select>
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item label="退租原因">
+                    <el-input v-model="editReturnForm.return_reason" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item label="退还押金">
+                    <el-input-number v-model="editReturnForm.deposit_refund" :min="0" :precision="2" :step="100" style="width: 100%;" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item label="租金结算">
+                    <el-input-number v-model="editReturnForm.rent_settlement" :min="0" :precision="2" :step="100" style="width: 100%;" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item label="扣款金额">
+                    <el-input-number v-model="editReturnForm.deduction_amount" :min="0" :precision="2" :step="100" style="width: 100%;" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item label="实际退款">
+                    <span style="font-size: 18px; font-weight: bold; color: #67c23a;">¥{{ editReturnActualRefund.toFixed(2) }}</span>
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item label="扣款原因">
+                    <el-input v-model="editReturnForm.deduction_reason" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item label="备注">
+                    <el-input v-model="editReturnForm.remark" />
+                  </el-form-item>
+                </el-col>
+              </el-row>
+            </el-form>
+            <template #footer>
+              <el-button @click="editReturnDialogVisible = false">取消</el-button>
+              <el-button type="primary" :loading="submitLoading" @click="handleEditReturnSubmit">确认</el-button>
+            </template>
+          </el-dialog>
+        </el-tab-pane>
       </el-tabs>
 
       <!-- 长租订单对话框 -->
@@ -300,6 +463,12 @@
             <el-col :span="24">
               <el-form-item label="标准配置">
                 <el-input v-model="longForm.standard_config" placeholder="选择型号后自动填充，也可手动修改" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="库存余量">
+                <el-tag v-if="longStockQty !== null" :type="longStockQty > 0 ? 'success' : 'danger'" size="large">{{ longStockQty }} 台</el-tag>
+                <span v-else style="color:#999;">请先选择型号</span>
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -421,6 +590,12 @@
             <el-col :span="24">
               <el-form-item label="标准配置">
                 <el-input v-model="shortForm.standard_config" placeholder="选择型号后自动填充，也可手动修改" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="库存余量">
+                <el-tag v-if="shortStockQty !== null" :type="shortStockQty > 0 ? 'success' : 'danger'" size="large">{{ shortStockQty }} 台</el-tag>
+                <span v-else style="color:#999;">请先选择型号</span>
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -548,6 +723,109 @@
           <el-button type="primary" @click="handleStrategySubmit" :loading="submitLoading">确定</el-button>
         </template>
       </el-dialog>
+
+      <!-- 退租对话框 -->
+      <el-dialog v-model="returnDialogVisible" title="退租操作" width="700px" @close="handleReturnDialogClose">
+        <div class="return-order-info">
+          <el-descriptions :column="3" border size="small">
+            <el-descriptions-item label="订单编号">{{ returnOrder.order_no }}</el-descriptions-item>
+            <el-descriptions-item label="客户">{{ returnOrder.customer_name }}</el-descriptions-item>
+            <el-descriptions-item label="型号">{{ returnOrder.model }}</el-descriptions-item>
+            <el-descriptions-item label="原始数量">{{ returnOrder.original_quantity || returnOrder.quantity }}</el-descriptions-item>
+            <el-descriptions-item label="已退租">{{ returnOrder.returned_quantity || 0 }}</el-descriptions-item>
+            <el-descriptions-item label="当前在租">
+              <span class="text-primary">{{ returnOrder.current_quantity ?? returnOrder.quantity }}</span>
+            </el-descriptions-item>
+          </el-descriptions>
+        </div>
+
+        <el-divider content-position="left">退租信息</el-divider>
+
+        <el-form ref="returnFormRef" :model="returnForm" :rules="returnRules" label-width="100px">
+          <el-row :gutter="20">
+            <el-col :span="12">
+              <el-form-item label="退租数量" prop="return_quantity">
+                <el-input-number
+                  v-model="returnForm.return_quantity"
+                  :min="1"
+                  :max="returnOrder.current_quantity ?? returnOrder.quantity"
+                  style="width: 100%;"
+                />
+                <div class="form-tip">最大可退租 {{ returnOrder.current_quantity ?? returnOrder.quantity }} 台</div>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="退租日期" prop="return_date">
+                <el-date-picker v-model="returnForm.return_date" type="date" placeholder="选择退租日期" value-format="YYYY-MM-DD" style="width: 100%;" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="退租原因">
+                <el-select v-model="returnForm.return_reason" placeholder="请选择或输入" filterable allow-create style="width: 100%;">
+                  <el-option label="合同到期" value="合同到期" />
+                  <el-option label="客户需求变更" value="客户需求变更" />
+                  <el-option label="设备故障" value="设备故障" />
+                  <el-option label="其他原因" value="其他原因" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="设备状况">
+                <el-radio-group v-model="returnForm.device_condition">
+                  <el-radio value="good">完好</el-radio>
+                  <el-radio value="damaged">损坏</el-radio>
+                  <el-radio value="lost">丢失</el-radio>
+                </el-radio-group>
+              </el-form-item>
+            </el-col>
+          </el-row>
+
+          <el-divider content-position="left">费用结算</el-divider>
+
+          <el-row :gutter="20">
+            <el-col :span="12">
+              <el-form-item label="退还押金">
+                <el-input-number v-model="returnForm.deposit_refund" :min="0" :precision="2" style="width: 100%;" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="租金结算" prop="rent_settlement">
+                <el-input-number v-model="returnForm.rent_settlement" :min="0" :precision="2" :step="100" style="width: 100%;" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="扣款金额">
+                <el-input-number v-model="returnForm.deduction_amount" :min="0" :precision="2" style="width: 100%;" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="扣款原因">
+                <el-input v-model="returnForm.deduction_reason" placeholder="请输入扣款原因" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="实际退款">
+                <div class="actual-refund">
+                  <span :class="{ 'text-green': actualRefund > 0, 'text-red': actualRefund < 0 }">
+                    ¥{{ actualRefund.toFixed(2) }}
+                  </span>
+                  <span class="refund-formula">= 退还押金 + 租金结算 - 扣款金额</span>
+                </div>
+              </el-form-item>
+            </el-col>
+            <el-col :span="24">
+              <el-form-item label="备注">
+                <el-input v-model="returnForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </el-form>
+
+        <template #footer>
+          <el-button @click="returnDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="handleReturnSubmit" :loading="submitLoading">确认退租</el-button>
+        </template>
+      </el-dialog>
     </el-card>
   </div>
 </template>
@@ -555,9 +833,12 @@
 <script setup>
 import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getLongTermOrders, getShortTermOrders, createRentalOrder, updateRentalOrder, deleteRentalOrder, returnRental, getAllCustomers, getAllProductCodes, getRentalStrategies, getActiveRentalStrategies, createRentalStrategy, updateRentalStrategy, deleteRentalStrategy } from '../../api'
+import { getLongTermOrders, getShortTermOrders, createRentalOrder, updateRentalOrder, deleteRentalOrder, returnRental, partialReturn, getOrderReturns, getRentalReturns, updateRentalReturn, deleteRentalReturn, getAllCustomers, getAllProductCodes, getRentalStrategies, getActiveRentalStrategies, createRentalStrategy, updateRentalStrategy, deleteRentalStrategy } from '../../api'
 
 const loading = ref(false)
+const longLoading = ref(false)
+const shortLoading = ref(false)
+const returnLoading = ref(false)
 const submitLoading = ref(false)
 const activeTab = ref('long')
 const isEdit = ref(false)
@@ -603,6 +884,79 @@ const strategySearchForm = reactive({
   is_active: ''
 })
 const activeStrategies = ref([])
+
+// 退租记录数据
+const returnTabLoaded = ref(false)
+const returnTableData = ref([])
+const returnPagination = reactive({
+  page: 1,
+  pageSize: 10,
+  total: 0
+})
+const returnSearchForm = reactive({
+  customer_name: '',
+  return_no: '',
+  dateRange: null
+})
+
+// 编辑退租记录
+const editReturnDialogVisible = ref(false)
+const editReturnFormRef = ref()
+const editReturnForm = reactive({
+  id: null,
+  return_no: '',
+  order_no: '',
+  return_quantity: 1,
+  return_date: '',
+  return_reason: '',
+  device_condition: 'good',
+  deposit_refund: 0,
+  rent_settlement: 0,
+  deduction_amount: 0,
+  deduction_reason: '',
+  remark: ''
+})
+const editReturnRules = {
+  return_quantity: [{ required: true, message: '请输入退租数量', trigger: 'blur' }],
+  return_date: [{ required: true, message: '请选择退租日期', trigger: 'change' }]
+}
+const editReturnActualRefund = computed(() => {
+  return (parseFloat(editReturnForm.deposit_refund) || 0) + (parseFloat(editReturnForm.rent_settlement) || 0) - (parseFloat(editReturnForm.deduction_amount) || 0)
+})
+
+// 退租对话框
+const returnDialogVisible = ref(false)
+const returnFormRef = ref()
+const returnOrder = reactive({
+  id: null,
+  order_no: '',
+  customer_name: '',
+  model: '',
+  quantity: 0,
+  original_quantity: 0,
+  returned_quantity: 0,
+  current_quantity: 0
+})
+const returnForm = reactive({
+  return_quantity: 1,
+  return_date: '',
+  return_reason: '',
+  device_condition: 'good',
+  deposit_refund: 0,
+  rent_settlement: 0,
+  deduction_amount: 0,
+  deduction_reason: '',
+  remark: ''
+})
+const returnRules = {
+  return_quantity: [{ required: true, message: '请输入退租数量', trigger: 'blur' }],
+  return_date: [{ required: true, message: '请选择退租日期', trigger: 'change' }]
+}
+
+// 计算实际退款
+const actualRefund = computed(() => {
+  return (parseFloat(returnForm.deposit_refund) || 0) + (parseFloat(returnForm.rent_settlement) || 0) - (parseFloat(returnForm.deduction_amount) || 0)
+})
 
 // 对话框
 const longDialogVisible = ref(false)
@@ -945,25 +1299,39 @@ const fetchProductCodes = async () => {
   }
 }
 
-// 长租订单型号变化时自动填充配置
+// 库存余量
+const longStockQty = ref(null)
+const shortStockQty = ref(null)
+
+// 长租订单型号变化时自动填充配置和库存
 const handleLongModelChange = (value) => {
   const product = productCodes.value.find(p => p.product_code === value)
-  if (product && product.config) {
-    longForm.standard_config = product.config
+  if (product) {
+    if (product.config) {
+      longForm.standard_config = product.config
+    }
+    longStockQty.value = product.stock_qty ?? 0
+  } else {
+    longStockQty.value = null
   }
 }
 
-// 短租订单型号变化时自动填充配置
+// 短租订单型号变化时自动填充配置和库存
 const handleShortModelChange = (value) => {
   const product = productCodes.value.find(p => p.product_code === value)
-  if (product && product.config) {
-    shortForm.standard_config = product.config
+  if (product) {
+    if (product.config) {
+      shortForm.standard_config = product.config
+    }
+    shortStockQty.value = product.stock_qty ?? 0
+  } else {
+    shortStockQty.value = null
   }
 }
 
 // 获取长租订单数据
 const fetchLongData = async () => {
-  loading.value = true
+  longLoading.value = true
   try {
     const params = {
       page: longPagination.page,
@@ -983,13 +1351,13 @@ const fetchLongData = async () => {
     longTableData.value = []
     longPagination.total = 0
   } finally {
-    loading.value = false
+    longLoading.value = false
   }
 }
 
 // 获取短租订单数据
 const fetchShortData = async () => {
-  loading.value = true
+  shortLoading.value = true
   try {
     const params = {
       page: shortPagination.page,
@@ -1009,7 +1377,7 @@ const fetchShortData = async () => {
     shortTableData.value = []
     shortPagination.total = 0
   } finally {
-    loading.value = false
+    shortLoading.value = false
   }
 }
 
@@ -1071,6 +1439,115 @@ const resetStrategySearch = () => {
   fetchStrategyData()
 }
 
+// 获取退租记录数据
+const fetchReturnData = async () => {
+  returnLoading.value = true
+  try {
+    const params = {
+      page: returnPagination.page,
+      pageSize: returnPagination.pageSize,
+      customer_name: returnSearchForm.customer_name,
+      return_no: returnSearchForm.return_no
+    }
+    if (returnSearchForm.dateRange && returnSearchForm.dateRange.length === 2) {
+      params.start_date = returnSearchForm.dateRange[0]
+      params.end_date = returnSearchForm.dateRange[1]
+    }
+    const res = await getRentalReturns(params)
+    returnTableData.value = res.data.list || []
+    returnPagination.total = res.data.total || 0
+    returnTabLoaded.value = true
+  } catch (error) {
+    console.error('获取退租记录数据失败:', error)
+    returnTableData.value = []
+    returnPagination.total = 0
+  } finally {
+    returnLoading.value = false
+  }
+}
+
+// 重置退租记录搜索
+const resetReturnSearch = () => {
+  returnSearchForm.customer_name = ''
+  returnSearchForm.return_no = ''
+  returnSearchForm.dateRange = null
+  returnPagination.page = 1
+  fetchReturnData()
+}
+
+const handleEditReturn = (row) => {
+  Object.assign(editReturnForm, {
+    id: row.id,
+    return_no: row.return_no,
+    order_no: row.order_no,
+    return_quantity: row.return_quantity,
+    return_date: row.return_date,
+    return_reason: row.return_reason || '',
+    device_condition: row.device_condition || 'good',
+    deposit_refund: parseFloat(row.deposit_refund) || 0,
+    rent_settlement: parseFloat(row.rent_settlement) || 0,
+    deduction_amount: parseFloat(row.deduction_amount) || 0,
+    deduction_reason: row.deduction_reason || '',
+    remark: row.remark || ''
+  })
+  editReturnDialogVisible.value = true
+}
+
+const handleEditReturnSubmit = async () => {
+  const valid = await editReturnFormRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  submitLoading.value = true
+  try {
+    await updateRentalReturn(editReturnForm.id, {
+      return_quantity: editReturnForm.return_quantity,
+      return_date: editReturnForm.return_date,
+      return_reason: editReturnForm.return_reason,
+      device_condition: editReturnForm.device_condition,
+      deposit_refund: editReturnForm.deposit_refund,
+      rent_settlement: editReturnForm.rent_settlement,
+      deduction_amount: editReturnForm.deduction_amount,
+      deduction_reason: editReturnForm.deduction_reason,
+      actual_refund: editReturnActualRefund.value,
+      remark: editReturnForm.remark
+    })
+    ElMessage.success('更新成功')
+    editReturnDialogVisible.value = false
+    fetchReturnData()
+    // 同步刷新订单列表
+    if (activeTab.value === 'long') fetchLongData()
+    else if (activeTab.value === 'short') fetchShortData()
+  } catch (error) {
+    ElMessage.error(error.response?.data?.message || '更新失败')
+  } finally {
+    submitLoading.value = false
+  }
+}
+
+const handleEditReturnDialogClose = () => {
+  editReturnFormRef.value?.resetFields()
+}
+
+const handleDeleteReturn = async (row) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定删除退租记录 ${row.return_no} 吗？删除后将回滚订单数量和库存`,
+      '提示',
+      { type: 'warning' }
+    )
+    await deleteRentalReturn(row.id)
+    ElMessage.success('删除成功')
+    fetchReturnData()
+    // 同步刷新订单列表
+    if (activeTab.value === 'long') fetchLongData()
+    else if (activeTab.value === 'short') fetchShortData()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.response?.data?.message || '删除失败')
+    }
+  }
+}
+
 const handleTabChange = (tab) => {
   // 切换tab时加载对应数据（如果尚未加载）
   if (tab === 'long' && longTableData.value.length === 0) {
@@ -1079,6 +1556,8 @@ const handleTabChange = (tab) => {
     fetchShortData()
   } else if (tab === 'strategy' && strategyTableData.value.length === 0) {
     fetchStrategyData()
+  } else if (tab === 'returns' && !returnTabLoaded.value) {
+    fetchReturnData()
   }
 }
 
@@ -1129,6 +1608,8 @@ const handleAdd = () => {
   editingId.value = null
   fetchCustomers()
   fetchProductCodes()
+  longStockQty.value = null
+  shortStockQty.value = null
   if (activeTab.value === 'long') {
     resetLongForm()
     longDialogVisible.value = true
@@ -1228,20 +1709,70 @@ const handleShortSubmit = async () => {
   }
 }
 
-const handleReturn = async (row) => {
+const handleReturn = (row) => {
+  // 设置退租订单信息
+  Object.assign(returnOrder, {
+    id: row.id,
+    order_no: row.order_no,
+    customer_name: row.customer_name,
+    model: row.model,
+    quantity: row.quantity,
+    original_quantity: row.original_quantity || row.quantity,
+    returned_quantity: row.returned_quantity || 0,
+    current_quantity: row.current_quantity ?? row.quantity
+  })
+
+  // 使用本地时间生成默认退租日期
+  const now = new Date()
+  const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+
+  // 重置退租表单
+  Object.assign(returnForm, {
+    return_quantity: 1,
+    return_date: localDate,
+    return_reason: '',
+    device_condition: 'good',
+    deposit_refund: 0,
+    rent_settlement: 0,
+    deduction_amount: 0,
+    deduction_reason: '',
+    remark: ''
+  })
+
+  returnDialogVisible.value = true
+}
+
+// 退租对话框关闭时重置表单
+const handleReturnDialogClose = () => {
+  returnFormRef.value?.resetFields()
+}
+
+// 提交退租
+const handleReturnSubmit = async () => {
+  const valid = await returnFormRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  submitLoading.value = true
   try {
-    await ElMessageBox.confirm('确定退租该订单吗？', '提示', { type: 'warning' })
-    await returnRental(row.id, { actual_return_date: new Date().toISOString().split('T')[0] })
+    await partialReturn(returnOrder.id, returnForm)
     ElMessage.success('退租成功')
+    returnDialogVisible.value = false
+
+    // 刷新订单列表
     if (activeTab.value === 'long') {
       fetchLongData()
-    } else {
+    } else if (activeTab.value === 'short') {
       fetchShortData()
     }
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error(error.response?.data?.message || '退租失败')
+
+    // 如果退租记录Tab已加载，也刷新
+    if (returnTabLoaded.value) {
+      fetchReturnData()
     }
+  } catch (error) {
+    ElMessage.error(error.response?.data?.message || '退租失败')
+  } finally {
+    submitLoading.value = false
   }
 }
 
@@ -1376,5 +1907,29 @@ onMounted(() => {
   line-height: 1.6;
   background-color: #f5f7fa;
   color: #606266;
+}
+.return-order-info {
+  margin-bottom: 16px;
+}
+.quantity-display {
+  color: #e6a23c;
+  font-weight: 500;
+}
+.text-primary {
+  color: #409eff;
+  font-weight: 600;
+}
+.actual-refund {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.actual-refund span:first-child {
+  font-size: 18px;
+  font-weight: 600;
+}
+.refund-formula {
+  font-size: 12px;
+  color: #909399;
 }
 </style>

@@ -69,6 +69,18 @@ export const updateProduct = (id, data) => request.put(`/products/${id}`, data)
 // 删除成品
 export const deleteProduct = (id) => request.delete(`/products/${id}`)
 
+// 赋码：绑定条码
+export const bindProductBarcode = (id, data) => request.post(`/products/${id}/bind-barcode`, data)
+
+// 赋码汇总
+export const getProductBarcodeSummary = (params) => request.get('/products/barcode-summary', { params })
+
+// 赋码明细
+export const getProductBarcodeDetails = (params) => request.get('/products/barcode-details', { params })
+
+// 扫码追溯
+export const getDeviceByBarcode = (barcode) => request.get(`/devices/by-barcode/${barcode}`)
+
 // 根据型号查询最后一次入库记录
 export const getLastInboundByCode = (code) => request.get(`/products/code/${code}/last-inbound`)
 
@@ -119,6 +131,24 @@ export const updateRentalOrder = (id, data) => request.put(`/rentals/${id}`, dat
 
 // 退租
 export const returnRental = (id, data) => request.post(`/rentals/${id}/return`, data)
+
+// 部分退租
+export const partialReturn = (id, data) => request.post(`/rentals/${id}/partial-return`, data)
+
+// 获取某订单的退租记录
+export const getOrderReturns = (id) => request.get(`/rentals/${id}/returns`)
+
+// 获取退租记录列表
+export const getRentalReturns = (params) => request.get('/rental-returns', { params })
+
+// 获取退租统计数据
+export const getRentalReturnStatistics = () => request.get('/rental-returns/statistics')
+
+// 更新退租记录
+export const updateRentalReturn = (id, data) => request.put(`/rental-returns/${id}`, data)
+
+// 删除退租记录
+export const deleteRentalReturn = (id) => request.delete(`/rental-returns/${id}`)
 
 // 删除订单
 export const deleteRentalOrder = (id) => request.delete(`/rentals/${id}`)

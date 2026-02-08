@@ -11,6 +11,11 @@ const assemblyRoutes = require('./assemblies');
 const contractRoutes = require('./contract');
 const rentalRoutes = require('./rentals');
 const rentalStrategyRoutes = require('./rentalStrategies');
+const rentalReturnRoutes = require('./rentalReturns');
+const openMiniRoutes = require('./openMini');
+
+// 开放接口（不走 JWT 认证，使用独立签名认证）
+router.use('/open/mini', openMiniRoutes);
 
 // 注册所有路由
 router.use('/auth', authRoutes);
@@ -23,6 +28,7 @@ router.use('/assemblies', assemblyRoutes);
 router.use('/contracts', contractRoutes);
 router.use('/rentals', rentalRoutes);
 router.use('/rental-strategies', rentalStrategyRoutes);
+router.use('/rental-returns', rentalReturnRoutes);
 
 module.exports = router;
 
