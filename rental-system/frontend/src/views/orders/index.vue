@@ -1260,15 +1260,18 @@ const formatDateTime = (dateStr) => {
 
 // 租金付款方式中文映射
 const formatRentPaymentMethod = (method) => {
-  // 先从动态策略中查找（使用id匹配，适用于新数据）
-  const strategy = activeStrategies.value.find(s => s.id === method)
+  if (method === null || method === undefined || method === '') return '-'
+
+  // 先从动态策略中查找（使用宽松比较，兼容数字和字符串类型的id）
+  const methodNum = Number(method)
+  const strategy = activeStrategies.value.find(s => s.id == method || (Number.isFinite(methodNum) && s.id === methodNum))
   if (strategy) return strategy.name
 
   // 尝试通过策略名称匹配（适用于存储策略名称的情况）
   const strategyByName = activeStrategies.value.find(s => s.name === method)
   if (strategyByName) return strategyByName.name
 
-  // 兜底映射（旧数据英文转中文）
+  // 兜底映射（旧数据英文转中文，以及数字到中文的映射）
   const map = {
     'monthly': '月付',
     'quarterly': '季付',
@@ -1276,9 +1279,13 @@ const formatRentPaymentMethod = (method) => {
     'yearly': '年付',
     'daily': '日付',
     'weekly': '周付',
-    'once': '一次性'
+    'once': '一次性',
+    1: '月付',
+    3: '季付',
+    6: '半年付',
+    12: '年付'
   }
-  return map[method] || method || '-'
+  return map[method] || map[methodNum] || method || '-'
 }
 
 const fetchCustomers = async () => {

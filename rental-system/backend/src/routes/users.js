@@ -3,8 +3,9 @@ const router = express.Router();
 const userController = require('../controllers/userController');
 const { authMiddleware, checkRole } = require('../middleware/auth');
 
-// 所有路由都需要认证
+// 所有路由都需要认证且仅管理员可访问
 router.use(authMiddleware);
+router.use(checkRole('admin'));
 
 // 获取用户列表
 router.get('/', userController.getUsers);
@@ -12,17 +13,20 @@ router.get('/', userController.getUsers);
 // 获取单个用户
 router.get('/:id', userController.getUser);
 
-// 创建用户（仅管理员）
-router.post('/', checkRole('admin'), userController.createUser);
+// 创建用户
+router.post('/', userController.createUser);
 
-// 更新用户（仅管理员）
-router.put('/:id', checkRole('admin'), userController.updateUser);
+// 更新用户
+router.put('/:id', userController.updateUser);
 
-// 删除用户（仅管理员）
-router.delete('/:id', checkRole('admin'), userController.deleteUser);
+// 启用/禁用用户
+router.put('/:id/status', userController.toggleStatus);
 
-// 重置密码（仅管理员）
-router.put('/:id/reset-password', checkRole('admin'), userController.resetPassword);
+// 删除用户
+router.delete('/:id', userController.deleteUser);
+
+// 重置密码
+router.put('/:id/reset-password', userController.resetPassword);
 
 module.exports = router;
 

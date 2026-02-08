@@ -30,7 +30,7 @@ router.get('/:id', productController.getProduct);
 router.post('/', productController.createProduct);
 
 // 赋码：绑定条码
-router.post('/:id/bind-barcode', checkRole('admin', 'manager'), productController.bindBarcode);
+router.post('/:id/bind-barcode', checkRole('admin', 'stockman'), productController.bindBarcode);
 
 // 更新成品
 router.put('/:id', productController.updateProduct);

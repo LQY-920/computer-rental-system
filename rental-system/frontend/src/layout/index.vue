@@ -6,38 +6,12 @@
         <span v-else>可</span>
       </div>
       <el-menu :default-active="activeMenu" :collapse="isCollapse" background-color="#304156" text-color="#bfcbd9" active-text-color="#409eff" router>
-        <el-menu-item index="/dashboard">
-          <el-icon><HomeFilled /></el-icon>
-          <span>首页</span>
-        </el-menu-item>
-        <el-menu-item index="/users">
-          <el-icon><User /></el-icon>
-          <span>用户管理</span>
-        </el-menu-item>
-        <el-menu-item index="/customers">
-          <el-icon><OfficeBuilding /></el-icon>
-          <span>客户管理</span>
-        </el-menu-item>
-        <el-menu-item index="/parts">
-          <el-icon><Box /></el-icon>
-          <span>配件管理</span>
-        </el-menu-item>
-        <el-menu-item index="/products">
-          <el-icon><Monitor /></el-icon>
-          <span>成品管理</span>
-        </el-menu-item>
-        <el-menu-item index="/assemblies">
-          <el-icon><Setting /></el-icon>
-          <span>装机管理</span>
-        </el-menu-item>
-        <el-menu-item index="/orders">
-          <el-icon><List /></el-icon>
-          <span>订单管理</span>
-        </el-menu-item>
-        <el-menu-item index="/contracts">
-          <el-icon><Document /></el-icon>
-          <span>合同管理</span>
-        </el-menu-item>
+        <template v-for="item in filteredMenus" :key="item.index">
+          <el-menu-item :index="item.index">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <span>{{ item.title }}</span>
+          </el-menu-item>
+        </template>
       </el-menu>
     </el-aside>
     <el-container>
@@ -73,6 +47,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
+import { HomeFilled, User, OfficeBuilding, Box, Monitor, Setting, List, Document } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -80,6 +55,23 @@ const userStore = useUserStore()
 
 const isCollapse = ref(false)
 const activeMenu = computed(() => route.path)
+
+const menus = [
+  { index: '/dashboard', icon: 'HomeFilled', title: '首页', roles: ['admin', 'stockman', 'salesman'] },
+  { index: '/users', icon: 'User', title: '用户管理', roles: ['admin'] },
+  { index: '/customers', icon: 'OfficeBuilding', title: '客户管理', roles: ['admin', 'salesman'] },
+  { index: '/parts', icon: 'Box', title: '配件管理', roles: ['admin', 'stockman'] },
+  { index: '/products', icon: 'Monitor', title: '成品管理', roles: ['admin', 'stockman'] },
+  { index: '/assemblies', icon: 'Setting', title: '装机管理', roles: ['admin', 'stockman'] },
+  { index: '/orders', icon: 'List', title: '订单管理', roles: ['admin', 'salesman'] },
+  { index: '/contracts', icon: 'Document', title: '合同管理', roles: ['admin', 'salesman'] }
+]
+
+const filteredMenus = computed(() => {
+  const role = userStore.role
+  if (!role) return menus
+  return menus.filter(item => item.roles.includes(role))
+})
 
 const toggleCollapse = () => {
   isCollapse.value = !isCollapse.value

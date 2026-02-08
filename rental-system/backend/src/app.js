@@ -77,6 +77,25 @@ async function startServer() {
       }
     }
 
+    // 创建默认二级用户账户
+    const defaultUsers = [
+      { username: 'stockman', real_name: '入库员', role: 'stockman' },
+      { username: 'salesman', real_name: '销售员', role: 'salesman' }
+    ];
+    for (const u of defaultUsers) {
+      const exists = await User.findOne({ where: { username: u.username } });
+      if (!exists) {
+        await User.create({
+          username: u.username,
+          password: 'admin',
+          real_name: u.real_name,
+          role: u.role,
+          status: 'active'
+        });
+        console.log(`默认${u.real_name}账户创建成功 (${u.username}/admin)`);
+      }
+    }
+
     // 初始化默认配件类型
     const defaultPartTypes = ['CPU', '主板', '内存', '显卡', '硬盘', '电源', '机箱', '散热器', '显示器'];
     for (const typeName of defaultPartTypes) {

@@ -74,7 +74,7 @@ exports.createUser = async (req, res) => {
       real_name,
       phone,
       email,
-      role: role || 'staff'
+      role: role || 'salesman'
     });
 
     res.json({
@@ -113,6 +113,33 @@ exports.updateUser = async (req, res) => {
   }
 };
 
+// 启用/禁用用户
+exports.toggleStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!['active', 'inactive'].includes(status)) {
+      return res.status(400).json({ code: 400, message: 'status 必须为 active 或 inactive' });
+    }
+
+    if (req.user.id === parseInt(id)) {
+      return res.status(400).json({ code: 400, message: '不能修改自己的状态' });
+    }
+
+    const user = await User.findByPk(id);
+    if (!user) {
+      return res.status(404).json({ code: 404, message: '用户不存在' });
+    }
+
+    await user.update({ status });
+    res.json({ code: 200, message: status === 'active' ? '已启用' : '已禁用' });
+  } catch (error) {
+    console.error('Toggle user status error:', error);
+    res.status(500).json({ code: 500, message: '服务器内部错误' });
+  }
+};
+
 // 删除用户
 exports.deleteUser = async (req, res) => {
   try {
@@ -146,7 +173,7 @@ exports.resetPassword = async (req, res) => {
       return res.status(404).json({ code: 404, message: '用户不存在' });
     }
 
-    await user.update({ password: password || '123456' });
+    await user.update({ password: password || 'admin' });
     res.json({ code: 200, message: '密码重置成功' });
   } catch (error) {
     console.error('Reset password error:', error);

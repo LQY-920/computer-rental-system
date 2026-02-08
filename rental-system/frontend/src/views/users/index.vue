@@ -14,8 +14,8 @@
         <el-form-item label="角色">
           <el-select v-model="searchForm.role" placeholder="请选择角色" clearable style="width: 180px;">
             <el-option label="管理员" value="admin" />
-            <el-option label="经理" value="manager" />
-            <el-option label="员工" value="staff" />
+            <el-option label="入库员" value="stockman" />
+            <el-option label="销售员" value="salesman" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -29,8 +29,8 @@
         <el-table-column prop="phone" label="手机号" />
         <el-table-column prop="role" label="角色">
           <template #default="{ row }">
-            <el-tag :type="row.role === 'admin' ? 'danger' : row.role === 'manager' ? 'warning' : ''">
-              {{ row.role === 'admin' ? '管理员' : row.role === 'manager' ? '经理' : '员工' }}
+            <el-tag :type="row.role === 'admin' ? 'danger' : row.role === 'stockman' ? 'warning' : 'success'">
+              {{ row.role === 'admin' ? '管理员' : row.role === 'stockman' ? '入库员' : '销售员' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -41,9 +41,17 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200">
+        <el-table-column prop="last_login_at" label="最后登录时间" width="180">
+          <template #default="{ row }">
+            {{ row.last_login_at || '-' }}
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="260">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleEdit(row)">编辑</el-button>
+            <el-button :type="row.status === 'active' ? 'warning' : 'success'" link @click="handleToggleStatus(row)">
+              {{ row.status === 'active' ? '禁用' : '启用' }}
+            </el-button>
             <el-button type="warning" link @click="handleResetPwd(row)">重置密码</el-button>
             <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
           </template>
@@ -69,8 +77,8 @@
         <el-form-item label="角色" prop="role">
           <el-select v-model="form.role" placeholder="请选择角色" style="width: 100%;">
             <el-option label="管理员" value="admin" />
-            <el-option label="经理" value="manager" />
-            <el-option label="员工" value="staff" />
+            <el-option label="入库员" value="stockman" />
+            <el-option label="销售员" value="salesman" />
           </el-select>
         </el-form-item>
         <el-form-item label="状态" prop="status" v-if="isEdit">
@@ -104,7 +112,7 @@ const searchForm = reactive({ username: '', role: '' })
 const pagination = reactive({ page: 1, pageSize: 10, total: 0 })
 
 const form = reactive({
-  id: null, username: '', password: '', real_name: '', phone: '', role: 'staff', status: 'active'
+  id: null, username: '', password: '', real_name: '', phone: '', role: 'stockman', status: 'active'
 })
 
 const rules = {
@@ -133,7 +141,7 @@ const resetSearch = () => {
 
 const handleAdd = () => {
   isEdit.value = false
-  Object.assign(form, { id: null, username: '', password: '', real_name: '', phone: '', role: 'staff', status: 'active' })
+  Object.assign(form, { id: null, username: '', password: '', real_name: '', phone: '', role: 'stockman', status: 'active' })
   dialogVisible.value = true
 }
 
@@ -170,9 +178,18 @@ const handleDelete = async (row) => {
 }
 
 const handleResetPwd = async (row) => {
-  await ElMessageBox.confirm('确定将密码重置为123456吗？', '提示', { type: 'warning' })
-  await resetPassword(row.id, { password: '123456' })
+  await ElMessageBox.confirm('确定将密码重置为 admin 吗？', '提示', { type: 'warning' })
+  await resetPassword(row.id, { password: 'admin' })
   ElMessage.success('密码重置成功')
+}
+
+const handleToggleStatus = async (row) => {
+  const newStatus = row.status === 'active' ? 'inactive' : 'active'
+  const action = newStatus === 'active' ? '启用' : '禁用'
+  await ElMessageBox.confirm(`确定${action}该用户吗？`, '提示', { type: 'warning' })
+  await updateUser(row.id, { status: newStatus })
+  ElMessage.success(`${action}成功`)
+  fetchData()
 }
 
 onMounted(() => fetchData())

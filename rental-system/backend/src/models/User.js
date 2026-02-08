@@ -32,9 +32,9 @@ const User = sequelize.define('User', {
     comment: '邮箱'
   },
   role: {
-    type: DataTypes.ENUM('admin', 'manager', 'staff'),
-    defaultValue: 'staff',
-    comment: '角色'
+    type: DataTypes.ENUM('admin', 'stockman', 'salesman'),
+    defaultValue: 'salesman',
+    comment: '角色：admin-管理员, stockman-库管, salesman-业务员'
   },
   status: {
     type: DataTypes.ENUM('active', 'inactive'),

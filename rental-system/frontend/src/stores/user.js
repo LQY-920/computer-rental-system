@@ -9,7 +9,8 @@ export const useUserStore = defineStore('user', {
 
   getters: {
     isLoggedIn: (state) => !!state.token,
-    userInfo: (state) => state.user
+    userInfo: (state) => state.user,
+    role: (state) => state.user?.role || ''
   },
 
   actions: {
